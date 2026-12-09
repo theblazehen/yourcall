@@ -149,3 +149,7 @@ mise run serve
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how releases are made. The README screenshots come
 from `docs/demo/screenshots.sh`.
+
+## License
+
+yourcall is licensed under [AGPL-3.0-or-later](LICENSE).

@@ -30,6 +30,7 @@
           meta = {
             description = "A queue of questions from your AI agents, answered by you, one at a time";
             homepage = "https://github.com/theblazehen/yourcall";
+            license = pkgs.lib.licenses.agpl3Plus;
             mainProgram = "yourcall";
           };
         };
