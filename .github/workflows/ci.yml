@@ -40,6 +40,9 @@ jobs:
       - run: uv run pytest -q
 
   nix:
+    # After the tests, so only one macOS job waits for a runner at a time; a second queued
+    # macOS job is often never picked up.
+    needs: test
     strategy:
       fail-fast: false
       matrix:
