@@ -1,0 +1,141 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yourcall</title>
+<link rel="stylesheet" href="/style.css">
+<div id="app"></div>
+<script>
+const app = document.getElementById("app");
+let state = { open: [], last: null, errors: [], version: "" };
+let currentKey = null;     // question on screen
+let flash = "";            // last error from the server
+const drafts = {};         // key -> {option, text}
+const seen = {};           // key -> JSON of last rendered content
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function refresh() {
+  const res = await fetch("/api/state", { cache: "no-store" });
+  const next = await res.json();
+  if (next.version === state.version) return;
+  state = next;
+  if (!state.open.some(i => i.key === currentKey)) currentKey = state.open[0]?.key ?? null;
+  render();
+}
+
+function draft(key) { return drafts[key] ??= { option: null, text: "" }; }
+function current() { return state.open.find(i => i.key === currentKey); }
+
+function undoHtml() {
+  if (!state.last) return "";
+  return `<button id="undo" class="undo" title="U · ${esc(state.last.project)}: ${esc(state.last.title)}">Undo last answer: ${esc(state.last.title)}</button>`;
+}
+
+function render() {
+  const item = current();
+  if (!item) {
+    app.innerHTML = `<div class="empty"><h1>Nothing waiting on you.</h1><p>New questions appear here as soon as they're ready.</p>${undoHtml()}${errorsHtml()}</div>`;
+    bindUndo();
+    return;
+  }
+  const d = draft(item.key);
+  if (d.option === null) d.option = item.options.find(o => o.pick)?.key ?? null;
+  const content = JSON.stringify([item.title, item.subtitle, item.context_html, item.diagram, item.options]);
+  const changed = seen[item.key] && seen[item.key] !== content;
+  seen[item.key] = content;
+  const others = state.open.filter(i => i.key !== item.key);
+  app.innerHTML = `
+    <div class="top">
+      <div class="crumb"><span><span class="badge">${esc(item.project)}</span> ${esc(item.id)}${item.source ? ` · from ${esc(item.source)}` : ""}</span>
+        <span>${others.length ? `${others.length} more waiting` : "last one"}</span></div>
+      <h1>${esc(item.title)}</h1>
+      ${item.subtitle ? `<div class="meta">${esc(item.subtitle)}</div>` : ""}
+    </div>
+    <div class="wrap">
+      <div class="main">
+        ${changed ? `<div class="updated">I updated this question since you opened it.</div>` : ""}
+        ${item.diagram ? `<div class="diagram">${item.diagram}</div>` : ""}
+        ${item.context_html}
+      </div>
+      <div class="rail">
+        <h4>Your call</h4>
+        ${item.options.map((o, n) => `
+          <label class="opt">
+            <input type="radio" name="opt" value="${esc(o.key)}" ${d.option === o.key ? "checked" : ""}>
+            <span><span class="label">${n + 1}. ${esc(o.label)}</span>
+              ${o.pick ? `<div class="pick">my pick</div>` : ""}
+              <div class="detail">${o.detail_html}</div></span>
+          </label>`).join("")}
+        <textarea id="text" placeholder="Your own answer, or a question back…">${esc(d.text)}</textarea>
+        ${flash ? `<div class="flash">${esc(flash)}</div>` : ""}
+        <div class="actions">
+          <button id="skip" title="S">Skip</button>
+          <button id="submit" class="primary">Submit · Ctrl ↵</button>
+        </div>
+        <div class="keys">1–9 option · Ctrl+Enter submit · S skip · U undo</div>
+        ${undoHtml()}
+        ${others.length ? `<div class="queue"><h4>Also waiting</h4>${others.map(i => `<div data-key="${esc(i.key)}"><span class="badge">${esc(i.project)}</span> ${esc(i.title)}</div>`).join("")}</div>` : ""}
+        ${errorsHtml()}
+      </div>
+    </div>`;
+  app.querySelectorAll("input[name=opt]").forEach(r => r.onchange = () => { d.option = r.value; });
+  const ta = document.getElementById("text");
+  ta.oninput = () => { d.text = ta.value; };
+  document.getElementById("submit").onclick = () => submit(item);
+  document.getElementById("skip").onclick = () => skip(item);
+  app.querySelectorAll("[data-key]").forEach(el => el.onclick = () => { currentKey = el.dataset.key; flash = ""; render(); });
+  bindUndo();
+}
+
+function errorsHtml() {
+  return state.errors.length ? `<div class="errors">${state.errors.map(esc).join("<br>")}</div>` : "";
+}
+
+function bindUndo() {
+  const u = document.getElementById("undo");
+  if (u) u.onclick = undo;
+}
+
+function after(item) {
+  const i = state.open.findIndex(x => x.key === item.key);
+  return state.open[i + 1]?.key ?? state.open[i - 1]?.key ?? null;
+}
+
+async function submit(item) {
+  const d = draft(item.key);
+  if (!d.option && !d.text.trim()) return;
+  if (await send("/api/answer", { key: item.key, option: d.option, text: d.text }, after(item))) {
+    delete drafts[item.key];
+    delete seen[item.key];
+  }
+}
+
+function skip(item) { send("/api/skip", { key: item.key }, after(item) ?? item.key); }
+
+function undo() {
+  if (state.last) send("/api/undo", { key: state.last.key }, state.last.key);
+}
+
+async function send(url, body, nextKey) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  flash = res.ok ? "" : (await res.json().catch(() => ({}))).error || `failed (${res.status})`;
+  if (res.ok) currentKey = nextKey;
+  state.version = "";
+  await refresh();
+  return res.ok;
+}
+
+document.addEventListener("keydown", e => {
+  const item = current();
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && item) { e.preventDefault(); submit(item); return; }
+  if (e.target.tagName === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-9]$/.test(e.key) && item) {
+    const o = item.options[Number(e.key) - 1];
+    if (o) { draft(item.key).option = o.key; render(); }
+  } else if (e.key === "s" && item) skip(item);
+  else if (e.key === "u") undo();
+});
+
+refresh();
+setInterval(refresh, 3000);
+</script>

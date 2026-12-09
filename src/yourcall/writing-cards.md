@@ -1,0 +1,1 @@
+../../docs/writing-cards.md

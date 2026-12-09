@@ -1,0 +1,14 @@
+[tools]
+uv = "latest"
+
+[tasks.test]
+description = "Run the tests"
+run = "uv run pytest -q"
+
+[tasks.lint]
+description = "Lint with ruff"
+run = ["uv run ruff check .", "uv run ruff format --check ."]
+
+[tasks.serve]
+description = "Serve the page for every registered project"
+run = "uv run yourcall serve"
