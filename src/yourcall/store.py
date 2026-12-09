@@ -78,7 +78,8 @@ def atomic_write(path: Path, text: str) -> None:
 @contextlib.contextmanager
 def file_lock(path: Path, shared: bool = False) -> Iterator[None]:
     make_dir(path.parent)
-    with open(path, "a") as f:
+    # Read-write: where flock is emulated with fcntl locks (NFS), a shared lock needs read access.
+    with open(path, "a+") as f:
         fcntl.flock(f, fcntl.LOCK_SH if shared else fcntl.LOCK_EX)
         try:
             yield

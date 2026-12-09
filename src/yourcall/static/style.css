@@ -26,6 +26,7 @@ h1 { font-size: 20px; margin: .5rem 0 0; }
 .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.5rem; padding: 1rem 1.5rem 3rem; }
 .main h2, .main h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 1.4rem 0 .3rem; }
 .main p { margin: .3rem 0 .6rem; }
+.main > p, .main > ul, .main > ol { max-width: 80ch; }
 .diagram { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .8rem; margin: .8rem 0; }
 .diagram svg { width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto; }
 .updated { border-left: 3px solid var(--warning); background: var(--surface); padding: .4rem .7rem; margin: .4rem 0 .8rem; border-radius: 0 6px 6px 0; }

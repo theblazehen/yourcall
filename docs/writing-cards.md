@@ -47,7 +47,7 @@ YAML reads bare `yes`, `no`, `on` and `off` as true/false; quote them (`key: "ye
 ```markdown
 ---
 title: Move the photo backup from nightly to weekly?
-subtitle: home-nas · backup disk 91% full
+subtitle: backup disk 91% full
 source: backup-agent
 options:
   - key: weekly

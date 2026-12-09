@@ -20,7 +20,7 @@ STATIC = files("yourcall") / "static"
 
 
 def md(text: str) -> str:
-    return markdown.markdown(text or "", extensions=["tables", "fenced_code", "nl2br"])
+    return markdown.markdown(text or "", extensions=["tables", "fenced_code"])
 
 
 def view(project: Project, item: dict) -> dict:
